@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { getClassAccess } from '@/lib/access';
-import { signWritingImage } from '@/lib/writing';
+import { signWritingImages, toImageItems } from '@/lib/writing';
 import WritingTopicForm from './WritingTopicForm';
 
 export default async function EditWritingTopicPage({
@@ -21,7 +21,7 @@ export default async function EditWritingTopicPage({
     .single();
   if (!topic) notFound();
 
-  const imageUrl = await signWritingImage(supabase, topic.image_path);
+  const images = toImageItems(await signWritingImages(supabase, topic.image_paths));
 
-  return <WritingTopicForm classId={params.classId} topic={topic} imageUrl={imageUrl} />;
+  return <WritingTopicForm classId={params.classId} topic={topic} images={images} />;
 }

@@ -8,7 +8,8 @@ import ReviewForm from './ReviewForm';
 import WritingEditor from './WritingEditor';
 import CommentThread from '@/components/CommentThread';
 import { FileText } from 'lucide-react';
-import { signWritingImage, topicTypeLabel } from '@/lib/writing';
+import { signWritingImages, topicTypeLabel } from '@/lib/writing';
+import TopicImages from '@/components/writing/TopicImages';
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   reviewed: { label: 'Đã chấm', cls: 'bg-success/10 text-success' },
@@ -34,7 +35,7 @@ export default async function TeacherTopicView({
     .is('deleted_at', null)
     .single();
   if (!topic) notFound();
-  const imageUrl = await signWritingImage(supabase, topic.image_path);
+  const images = await signWritingImages(supabase, topic.image_paths);
 
   const { data: submissions } = await supabase
     .from('writing_submissions')
@@ -60,14 +61,7 @@ export default async function TeacherTopicView({
         </Link>
       </PageHeader>
 
-      {imageUrl && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={imageUrl}
-          alt={`Ảnh đề bài: ${topic.title}`}
-          className="mb-3 max-h-[28rem] w-auto rounded-lg border border-line object-contain"
-        />
-      )}
+      <TopicImages images={images} title={topic.title} className="mb-3" />
       {topic.prompt && <p className="mb-2 text-sm text-ink-soft">{topic.prompt}</p>}
       {topic.source_text && (
         <p className="mb-4 whitespace-pre-wrap rounded-lg bg-paper p-3 text-sm text-ink-soft">

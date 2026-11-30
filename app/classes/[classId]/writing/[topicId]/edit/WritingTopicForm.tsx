@@ -5,23 +5,24 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import PageHeader from '@/components/ui/PageHeader';
 import Spinner from '@/components/ui/Spinner';
-import TopicImageField from '@/components/writing/TopicImageField';
+import TopicImagesField from '@/components/writing/TopicImagesField';
 import {
   TOPIC_TYPE_LABEL,
   WRITING_TOPIC_TYPES,
-  removeWritingImage,
-  uploadWritingImage,
+  removeWritingImages,
+  uploadImageItems,
+  type WritingImageItem,
   type WritingTopicType,
 } from '@/lib/writing';
 
 export default function WritingTopicForm({
   classId,
   topic,
-  imageUrl,
+  images: initialImages,
 }: {
   classId: string;
   topic: any;
-  imageUrl: string | null;
+  images: WritingImageItem[];
 }) {
   const router = useRouter();
   const supabase = createClient();
@@ -30,7 +31,7 @@ export default function WritingTopicForm({
   const [title, setTitle] = useState(topic.title ?? '');
   const [prompt, setPrompt] = useState(topic.prompt ?? '');
   const [sourceText, setSourceText] = useState(topic.source_text ?? '');
-  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [images, setImages] = useState<WritingImageItem[]>(initialImages);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,18 +41,19 @@ export default function WritingTopicForm({
       setError('Vui lòng nhập tiêu đề.');
       return;
     }
-    if (topicType === 'image' && !imageFile && !topic.image_path) {
-      setError('Vui lòng chọn ảnh cần mô tả.');
+    if (topicType === 'image' && images.length === 0) {
+      setError('Vui lòng chọn ít nhất 1 ảnh cần mô tả.');
       return;
     }
     setSaving(true);
     setError(null);
 
-    const oldPath: string | null = topic.image_path ?? null;
-    let imagePath: string | null = topicType === 'image' ? oldPath : null;
-    if (topicType === 'image' && imageFile) {
+    const oldPaths: string[] = topic.image_paths ?? [];
+    let imagePaths: string[] = [];
+    let uploaded: string[] = [];
+    if (topicType === 'image') {
       try {
-        imagePath = await uploadWritingImage(supabase, classId, imageFile);
+        ({ paths: imagePaths, uploaded } = await uploadImageItems(supabase, classId, images));
       } catch (err) {
         setSaving(false);
         setError(err instanceof Error ? err.message : 'Không tải được ảnh lên.');
@@ -66,18 +68,21 @@ export default function WritingTopicForm({
         title: title.trim(),
         prompt: topicType !== 'translation' ? prompt.trim() || null : null,
         source_text: topicType === 'translation' ? sourceText.trim() || null : null,
-        image_path: imagePath,
+        image_paths: imagePaths,
       })
       .eq('id', topic.id);
 
     setSaving(false);
     if (error) {
-      if (imagePath !== oldPath) await removeWritingImage(supabase, imagePath);
+      await removeWritingImages(supabase, uploaded);
       setError(error.message);
       return;
     }
-    // ảnh cũ không còn dùng (đổi ảnh hoặc đổi sang loại khác)
-    if (oldPath && oldPath !== imagePath) await removeWritingImage(supabase, oldPath);
+    // ảnh cũ không còn dùng (bị gỡ khỏi đề hoặc đổi sang loại khác)
+    await removeWritingImages(
+      supabase,
+      oldPaths.filter((p) => !imagePaths.includes(p))
+    );
     router.refresh();
     router.push(`/classes/${classId}/writing/${topic.id}`);
   }
@@ -138,7 +143,7 @@ export default function WritingTopicForm({
 
         {topicType === 'image' && (
           <>
-            <TopicImageField file={imageFile} onChange={setImageFile} currentUrl={imageUrl} />
+            <TopicImagesField items={images} onChange={setImages} />
             <div>
               <label className="field-label">Yêu cầu (tuỳ chọn)</label>
               <textarea
