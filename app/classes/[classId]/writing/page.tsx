@@ -5,6 +5,7 @@ import { getClassAccess } from '@/lib/access';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import { PenLine } from 'lucide-react';
+import { topicTypeLabel } from '@/lib/writing';
 
 export default async function WritingListPage({ params }: { params: { classId: string } }) {
   const access = await getClassAccess(params.classId);
@@ -41,7 +42,7 @@ export default async function WritingListPage({ params }: { params: { classId: s
           title="Chưa có chủ đề viết nào"
           hint={
             access.canManage
-              ? 'Tạo bài luận theo chủ đề hoặc đoạn văn cần dịch.'
+              ? 'Tạo bài luận theo chủ đề, đoạn văn cần dịch hoặc ảnh cần mô tả.'
               : 'Giáo viên sẽ giao chủ đề viết cho lớp.'
           }
         />
@@ -55,7 +56,7 @@ export default async function WritingListPage({ params }: { params: { classId: s
             >
               <p className="font-medium text-ink">{t.title}</p>
               <p className="text-xs text-ink-faint">
-                {t.topic_type === 'essay' ? 'Bài luận theo chủ đề' : 'Dịch đoạn văn'}
+                {topicTypeLabel(t.topic_type)}
               </p>
             </Link>
           ))}

@@ -5,21 +5,32 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import PageHeader from '@/components/ui/PageHeader';
 import Spinner from '@/components/ui/Spinner';
+import TopicImageField from '@/components/writing/TopicImageField';
+import {
+  TOPIC_TYPE_LABEL,
+  WRITING_TOPIC_TYPES,
+  removeWritingImage,
+  uploadWritingImage,
+  type WritingTopicType,
+} from '@/lib/writing';
 
 export default function WritingTopicForm({
   classId,
   topic,
+  imageUrl,
 }: {
   classId: string;
   topic: any;
+  imageUrl: string | null;
 }) {
   const router = useRouter();
   const supabase = createClient();
 
-  const [topicType, setTopicType] = useState<'essay' | 'translation'>(topic.topic_type);
+  const [topicType, setTopicType] = useState<WritingTopicType>(topic.topic_type);
   const [title, setTitle] = useState(topic.title ?? '');
   const [prompt, setPrompt] = useState(topic.prompt ?? '');
   const [sourceText, setSourceText] = useState(topic.source_text ?? '');
+  const [imageFile, setImageFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,24 +40,44 @@ export default function WritingTopicForm({
       setError('Vui lòng nhập tiêu đề.');
       return;
     }
+    if (topicType === 'image' && !imageFile && !topic.image_path) {
+      setError('Vui lòng chọn ảnh cần mô tả.');
+      return;
+    }
     setSaving(true);
     setError(null);
+
+    const oldPath: string | null = topic.image_path ?? null;
+    let imagePath: string | null = topicType === 'image' ? oldPath : null;
+    if (topicType === 'image' && imageFile) {
+      try {
+        imagePath = await uploadWritingImage(supabase, classId, imageFile);
+      } catch (err) {
+        setSaving(false);
+        setError(err instanceof Error ? err.message : 'Không tải được ảnh lên.');
+        return;
+      }
+    }
 
     const { error } = await supabase
       .from('writing_topics')
       .update({
         topic_type: topicType,
         title: title.trim(),
-        prompt: topicType === 'essay' ? prompt.trim() || null : null,
+        prompt: topicType !== 'translation' ? prompt.trim() || null : null,
         source_text: topicType === 'translation' ? sourceText.trim() || null : null,
+        image_path: imagePath,
       })
       .eq('id', topic.id);
 
     setSaving(false);
     if (error) {
+      if (imagePath !== oldPath) await removeWritingImage(supabase, imagePath);
       setError(error.message);
       return;
     }
+    // ảnh cũ không còn dùng (đổi ảnh hoặc đổi sang loại khác)
+    if (oldPath && oldPath !== imagePath) await removeWritingImage(supabase, oldPath);
     router.refresh();
     router.push(`/classes/${classId}/writing/${topic.id}`);
   }
@@ -60,7 +91,7 @@ export default function WritingTopicForm({
 
       <form onSubmit={handleSubmit} className="card space-y-4 p-5">
         <div className="flex flex-wrap gap-2">
-          {(['essay', 'translation'] as const).map((t) => (
+          {WRITING_TOPIC_TYPES.map((t) => (
             <button
               type="button"
               key={t}
@@ -69,7 +100,7 @@ export default function WritingTopicForm({
                 topicType === t ? 'bg-brand text-white' : 'bg-paper text-ink-soft'
               }`}
             >
-              {t === 'essay' ? 'Bài luận theo chủ đề' : 'Dịch đoạn văn'}
+              {TOPIC_TYPE_LABEL[t]}
             </button>
           ))}
         </div>
@@ -81,7 +112,7 @@ export default function WritingTopicForm({
           <input required value={title} onChange={(e) => setTitle(e.target.value)} className="input" />
         </div>
 
-        {topicType === 'essay' ? (
+        {topicType === 'essay' && (
           <div>
             <label className="field-label">Đề bài / chủ đề</label>
             <textarea
@@ -91,7 +122,9 @@ export default function WritingTopicForm({
               className="textarea"
             />
           </div>
-        ) : (
+        )}
+
+        {topicType === 'translation' && (
           <div>
             <label className="field-label">Đoạn văn cần dịch</label>
             <textarea
@@ -101,6 +134,21 @@ export default function WritingTopicForm({
               className="textarea"
             />
           </div>
+        )}
+
+        {topicType === 'image' && (
+          <>
+            <TopicImageField file={imageFile} onChange={setImageFile} currentUrl={imageUrl} />
+            <div>
+              <label className="field-label">Yêu cầu (tuỳ chọn)</label>
+              <textarea
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                rows={3}
+                className="textarea"
+              />
+            </div>
+          </>
         )}
 
         {error && <p className="text-sm text-danger">{error}</p>}

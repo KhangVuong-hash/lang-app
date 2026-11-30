@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import Spinner from '@/components/ui/Spinner';
+import { EDITOR_PLACEHOLDER, type WritingTopicType } from '@/lib/writing';
 
 // Ô soạn bài + lưu nháp/nộp bài của chính người đang đăng nhập.
 // selfStudy: người ra đề tự làm bài - không khoá khi đã chấm, không hiện "chờ chấm".
@@ -75,7 +76,7 @@ export default function WritingEditor({
         onChange={(e) => setContent(e.target.value)}
         rows={12}
         disabled={locked}
-        placeholder={topicType === 'translation' ? 'Nhập bản dịch của bạn…' : 'Viết bài của bạn…'}
+        placeholder={EDITOR_PLACEHOLDER[topicType as WritingTopicType] ?? EDITOR_PLACEHOLDER.essay}
         className="textarea mt-4 disabled:bg-paper"
       />
 
