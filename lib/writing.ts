@@ -31,9 +31,14 @@ export function topicTypeLabel(t: string, short = false) {
 }
 
 export const WRITING_IMAGE_BUCKET = 'writing-images';
+/** số ảnh tối đa cho một đề "Mô tả ảnh" (khớp check constraint ở DB) */
+export const MAX_WRITING_IMAGES = 3;
 const SIGNED_URL_TTL = 3600;
 
-/** Upload ảnh đề bài: kiểm tra, đổi sang WebP, path = {classId}/{uuid}.webp */
+/**
+ * Upload ảnh đề bài: kiểm tra JPG/PNG/WebP <= 2MB, đổi sang WebP, đặt tên uuid
+ * (không giữ tên file gốc). Path = {classId}/{uuid}.webp
+ */
 export async function uploadWritingImage(supabase: SupabaseClient, classId: string, file: File) {
   const invalid = validateImage(file);
   if (invalid) throw new Error(invalid);
@@ -46,15 +51,62 @@ export async function uploadWritingImage(supabase: SupabaseClient, classId: stri
   return path;
 }
 
-export async function signWritingImage(supabase: SupabaseClient, path: string | null) {
-  if (!path) return null;
-  const { data } = await supabase.storage
-    .from(WRITING_IMAGE_BUCKET)
-    .createSignedUrl(path, SIGNED_URL_TTL);
-  return data?.signedUrl ?? null;
+/** Upload lần lượt; lỗi giữa chừng -> xoá các ảnh đã lên rồi ném lỗi */
+export async function uploadWritingImages(
+  supabase: SupabaseClient,
+  classId: string,
+  files: File[]
+) {
+  const paths: string[] = [];
+  try {
+    for (const f of files) paths.push(await uploadWritingImage(supabase, classId, f));
+    return paths;
+  } catch (err) {
+    await removeWritingImages(supabase, paths);
+    throw err;
+  }
 }
 
-/** Xoá ảnh cũ (bỏ qua lỗi - file mồ côi không ảnh hưởng người dùng) */
-export async function removeWritingImage(supabase: SupabaseClient, path: string | null) {
-  if (path) await supabase.storage.from(WRITING_IMAGE_BUCKET).remove([path]);
+/** signed URL theo đúng thứ tự paths (ảnh không ký được bị bỏ qua) */
+export async function signWritingImages(
+  supabase: SupabaseClient,
+  paths: string[] | null | undefined
+): Promise<{ path: string; url: string }[]> {
+  if (!paths?.length) return [];
+  const { data } = await supabase.storage
+    .from(WRITING_IMAGE_BUCKET)
+    .createSignedUrls(paths, SIGNED_URL_TTL);
+  const byPath = new Map((data ?? []).map((d) => [d.path, d.signedUrl]));
+  return paths.flatMap((path) => {
+    const url = byPath.get(path);
+    return url ? [{ path, url }] : [];
+  });
+}
+
+/** Xoá ảnh (bỏ qua lỗi - file mồ côi không ảnh hưởng người dùng) */
+export async function removeWritingImages(supabase: SupabaseClient, paths: string[]) {
+  if (paths.length) await supabase.storage.from(WRITING_IMAGE_BUCKET).remove(paths);
+}
+
+/** một ảnh trong form: ảnh cũ (có path) hoặc ảnh mới chọn (có file, url = object URL) */
+export type WritingImageItem = { key: string; url: string; path?: string; file?: File };
+
+export function toImageItems(signed: { path: string; url: string }[]): WritingImageItem[] {
+  return signed.map((s) => ({ key: s.path, path: s.path, url: s.url }));
+}
+
+/**
+ * Upload các ảnh mới trong items (giữ thứ tự), trả về danh sách path cuối cùng
+ * và những path vừa upload (để dọn nếu lưu DB lỗi).
+ */
+export async function uploadImageItems(
+  supabase: SupabaseClient,
+  classId: string,
+  items: WritingImageItem[]
+) {
+  const newFiles = items.filter((i) => i.file).map((i) => i.file!);
+  const uploaded = await uploadWritingImages(supabase, classId, newFiles);
+  let n = 0;
+  const paths = items.map((i) => i.path ?? uploaded[n++]);
+  return { paths, uploaded };
 }

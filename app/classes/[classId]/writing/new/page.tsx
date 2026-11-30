@@ -4,12 +4,13 @@ import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import PageHeader from '@/components/ui/PageHeader';
-import TopicImageField from '@/components/writing/TopicImageField';
+import TopicImagesField from '@/components/writing/TopicImagesField';
 import {
   TOPIC_TYPE_LABEL,
   WRITING_TOPIC_TYPES,
-  removeWritingImage,
-  uploadWritingImage,
+  removeWritingImages,
+  uploadImageItems,
+  type WritingImageItem,
   type WritingTopicType,
 } from '@/lib/writing';
 
@@ -22,14 +23,14 @@ export default function NewWritingTopicPage() {
   const [title, setTitle] = useState('');
   const [prompt, setPrompt] = useState('');
   const [sourceText, setSourceText] = useState('');
-  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [images, setImages] = useState<WritingImageItem[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (topicType === 'image' && !imageFile) {
-      setError('Vui lòng chọn ảnh cần mô tả.');
+    if (topicType === 'image' && images.length === 0) {
+      setError('Vui lòng chọn ít nhất 1 ảnh cần mô tả.');
       return;
     }
     setSaving(true);
@@ -39,10 +40,10 @@ export default function NewWritingTopicPage() {
       data: { user },
     } = await supabase.auth.getUser();
 
-    let imagePath: string | null = null;
-    if (topicType === 'image' && imageFile) {
+    let imagePaths: string[] = [];
+    if (topicType === 'image') {
       try {
-        imagePath = await uploadWritingImage(supabase, classId, imageFile);
+        imagePaths = (await uploadImageItems(supabase, classId, images)).paths;
       } catch (err) {
         setSaving(false);
         setError(err instanceof Error ? err.message : 'Không tải được ảnh lên.');
@@ -60,14 +61,14 @@ export default function NewWritingTopicPage() {
         title,
         prompt: topicType !== 'translation' ? prompt.trim() || null : null,
         source_text: topicType === 'translation' ? sourceText : null,
-        image_path: imagePath,
+        image_paths: imagePaths,
       })
       .select()
       .single();
 
     setSaving(false);
     if (error) {
-      await removeWritingImage(supabase, imagePath);
+      await removeWritingImages(supabase, imagePaths);
       setError(error.message);
       return;
     }
@@ -133,7 +134,7 @@ export default function NewWritingTopicPage() {
 
         {topicType === 'image' && (
           <>
-            <TopicImageField file={imageFile} onChange={setImageFile} />
+            <TopicImagesField items={images} onChange={setImages} />
             <div>
               <label className="field-label">Yêu cầu (tuỳ chọn)</label>
               <textarea
