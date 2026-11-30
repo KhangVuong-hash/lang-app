@@ -90,7 +90,8 @@ Policy: chủ sở hữu upload/đọc file trong thư mục tên bằng `auth.u
 bài học sinh → dự kiến dùng signed URL sinh phía server (service role) - **chưa làm**.
 
 Bucket `writing-images` (private, chỉ nhận `image/webp` ≤ 2MB): ảnh đề bài loại "Mô tả ảnh"
-(`writing_topics.image_paths`, tối đa 3 ảnh). Path: `{class_id}/{uuid}.webp`. Thành viên lớp (`is_class_member`:
+(`writing_topics.image_paths`, tối đa 3 ảnh). Path: `{class_id}/{uuid}.webp` (policy upload chặn tên/đuôi khác; app đổi JPG/PNG/WebP ≤ 2MB sang WebP
+bằng canvas, trình duyệt không mã hoá được WebP thì báo lỗi, không upload). Thành viên lớp (`is_class_member`:
 giáo viên, học viên active, admin) được xem/upload/xoá; app hiển thị qua signed URL (1 giờ).
 
 **Sổ tay = HTML:** các cột chữ của `vocabulary_notes` / `grammar_notes` (`term`/`title`,
