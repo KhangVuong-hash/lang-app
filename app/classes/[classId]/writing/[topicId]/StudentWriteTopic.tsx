@@ -5,7 +5,8 @@ import { createClient } from '@/lib/supabase/client';
 import RouteLoading from '@/components/ui/RouteLoading';
 import CommentThread from '@/components/CommentThread';
 import WritingEditor from './WritingEditor';
-import { signWritingImage, topicTypeLabel } from '@/lib/writing';
+import { signWritingImages, topicTypeLabel } from '@/lib/writing';
+import TopicImages from '@/components/writing/TopicImages';
 
 export default function StudentWriteTopic({
   classId,
@@ -19,12 +20,12 @@ export default function StudentWriteTopic({
   const supabase = createClient();
 
   const [topic, setTopic] = useState<any>(null);
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [images, setImages] = useState<{ path: string; url: string }[]>([]);
 
   useEffect(() => {
     (async () => {
       const { data: t } = await supabase.from('writing_topics').select('*').eq('id', topicId).is('deleted_at', null).single();
-      if (t) setImageUrl(await signWritingImage(supabase, t.image_path));
+      if (t) setImages(await signWritingImages(supabase, t.image_paths));
       setTopic(t);
     })();
   }, [topicId]); // eslint-disable-line
@@ -49,14 +50,7 @@ export default function StudentWriteTopic({
           Sửa chủ đề
         </a>
       </div>
-      {imageUrl && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={imageUrl}
-          alt={`Ảnh đề bài: ${topic.title}`}
-          className="mt-3 max-h-[28rem] w-auto rounded-lg border border-line object-contain"
-        />
-      )}
+      <TopicImages images={images} title={topic.title} className="mt-3" />
       {topic.prompt && <p className="mt-2 text-sm text-ink-soft">{topic.prompt}</p>}
       {topic.source_text && (
         <p className="mt-3 whitespace-pre-wrap rounded-lg bg-paper p-3 text-sm text-ink-soft">
