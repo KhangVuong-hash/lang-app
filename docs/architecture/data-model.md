@@ -23,7 +23,7 @@ speaking_lessons (class_id, source_url, source_type, youtube_video_id)
   ├─ speaking_script_segments (lesson_id, order_index, start/end_seconds, text_content)
   └─ speaking_submissions (segment_id, student_id, audio_storage_path)
 
-writing_topics (class_id, teacher_id, topic_type: essay|translation, prompt, source_text)
+writing_topics (class_id, teacher_id, topic_type: essay|translation|image, prompt, source_text, image_path)
   └─ writing_submissions (topic_id, student_id, content, status: draft|submitted|reviewed)
        UNIQUE(topic_id, student_id)
        └─ writing_reviews (submission_id, teacher_id, feedback, score, inline_comments jsonb)
@@ -88,6 +88,10 @@ upload/đọc/xoá trong thư mục của mình; ảnh hiển thị qua signed U
 chú → xoá file khi lưu; đóng hộp thoại không lưu → xoá ảnh vừa upload.
 Policy: chủ sở hữu upload/đọc file trong thư mục tên bằng `auth.uid()`. Giáo viên nghe lại
 bài học sinh → dự kiến dùng signed URL sinh phía server (service role) - **chưa làm**.
+
+Bucket `writing-images` (private, chỉ nhận `image/webp` ≤ 2MB): ảnh đề bài loại "Mô tả ảnh"
+(`writing_topics.image_path`). Path: `{class_id}/{uuid}.webp`. Thành viên lớp (`is_class_member`:
+giáo viên, học viên active, admin) được xem/upload/xoá; app hiển thị qua signed URL (1 giờ).
 
 **Sổ tay = HTML:** các cột chữ của `vocabulary_notes` / `grammar_notes` (`term`/`title`,
 `meaning`/`explanation`, `example_sentence`, `synonyms`) lưu HTML chỉ gồm `b strong i em u br p div`

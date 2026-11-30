@@ -8,6 +8,7 @@ import ReviewForm from './ReviewForm';
 import WritingEditor from './WritingEditor';
 import CommentThread from '@/components/CommentThread';
 import { FileText } from 'lucide-react';
+import { signWritingImage, topicTypeLabel } from '@/lib/writing';
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   reviewed: { label: 'Đã chấm', cls: 'bg-success/10 text-success' },
@@ -33,6 +34,7 @@ export default async function TeacherTopicView({
     .is('deleted_at', null)
     .single();
   if (!topic) notFound();
+  const imageUrl = await signWritingImage(supabase, topic.image_path);
 
   const { data: submissions } = await supabase
     .from('writing_submissions')
@@ -47,7 +49,7 @@ export default async function TeacherTopicView({
     <div className="container-page py-8">
       <PageHeader
         back={{ href: `/classes/${classId}/writing`, label: 'Chủ đề viết' }}
-        eyebrow={topic.topic_type === 'essay' ? 'Bài luận' : 'Dịch đoạn văn'}
+        eyebrow={topicTypeLabel(topic.topic_type, true)}
         title={topic.title}
       >
         <Link
@@ -58,6 +60,14 @@ export default async function TeacherTopicView({
         </Link>
       </PageHeader>
 
+      {imageUrl && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={imageUrl}
+          alt={`Ảnh đề bài: ${topic.title}`}
+          className="mb-3 max-h-[28rem] w-auto rounded-lg border border-line object-contain"
+        />
+      )}
       {topic.prompt && <p className="mb-2 text-sm text-ink-soft">{topic.prompt}</p>}
       {topic.source_text && (
         <p className="mb-4 whitespace-pre-wrap rounded-lg bg-paper p-3 text-sm text-ink-soft">
